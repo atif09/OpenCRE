@@ -268,6 +268,42 @@ def find_document_by_tag() -> Any:
     abort(404, "Tag does not exist")
 
 
+@app.route("/rest/v1/document/", methods=["GET"])
+def find_documents_by_cre() -> Any:
+    cre_id = request.args.get("CRE")
+    doctype = request.args.get("doctype")
+    opt_format = request.args.get("format")
+
+    if not cre_id:
+        abort(400, "Missing required parameter: 'CRE'")
+
+    if posthog:
+        posthog.capture(f"find_documents_by_cre", f"cre_id:{cre_id};doctype:{doctype}")
+
+    database = db.Node_collection()
+    documents = database.get_documents_by_cre(cre_id, doctype)
+
+    if documents:
+        res = [doc.todict() for doc in documents]
+        result = {"data": res}
+
+        if opt_format == SupportedFormats.Markdown.value:
+            return f"<pre>{mdutils.cre_to_md(documents)}</pre>"
+
+        elif opt_format == SupportedFormats.CSV.value:
+            docs = sheet_utils.ExportSheet().prepare_spreadsheet(
+                docs=documents, storage=database
+            )
+            return write_csv(docs=docs).getvalue().encode("utf-8")
+
+        elif opt_format == SupportedFormats.OSCAL.value:
+            return jsonify(json.loads(oscal_utils.list_to_oscal(documents)))
+
+        return jsonify(result)
+
+    abort(404, "CRE does not exist or has no linked documents")
+
+
 @app.route("/rest/v1/map_analysis", methods=["GET"])
 def map_analysis() -> Any:
     standards = request.args.getlist("standard")

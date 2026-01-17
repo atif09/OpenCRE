@@ -125,6 +125,44 @@ class TestDB(unittest.TestCase):
         self.assertEqual(self.collection.get_by_tags([]), [])
         self.assertEqual(self.collection.get_by_tags(["this should not be a tag"]), [])
 
+    def test_get_documents_by_cre(self) -> None:
+        collection = self.collection
+
+        standard2 = collection.add_node(
+            defs.Standard(
+                subsection="5.6.7",
+                section="SecondStand",
+                name="SecondStandard",
+                hyperlink="https://example2.com",
+            )
+        )
+        tool1 = collection.add_node(
+            defs.Tool(
+                name="TestTool",
+                tooltype=defs.ToolTypes.Offensive,
+            )
+        )
+
+        collection.add_link(
+            cre=self.dbcre, node=standard2, ltype=defs.LinkTypes.LinkedTo
+        )
+        collection.add_link(cre=self.dbcre, node=tool1, ltype=defs.LinkTypes.LinkedTo)
+
+        docs = collection.get_documents_by_cre("111-000")
+        self.assertEqual(len(docs), 3)
+
+        docs = collection.get_documents_by_cre("111-000", doctype="Standard")
+        self.assertEqual(len(docs), 2)
+        for doc in docs:
+            self.assertEqual(type(doc).__name__, "Standard")
+
+        docs = collection.get_documents_by_cre("111-000", doctype="Tool")
+        self.assertEqual(len(docs), 1)
+        self.assertEqual(type(docs[0]).__name__, "Tool")
+
+        docs = collection.get_documents_by_cre("999-999")
+        self.assertEqual(docs, [])
+
     def test_get_standards_names(self) -> None:
         result = self.collection.get_node_names()
         expected = [("Standard", "BarStand"), ("Standard", "Unlinked")]

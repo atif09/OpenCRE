@@ -884,6 +884,28 @@ class Node_collection:
                 )
         return documents
 
+    def get_documents_by_cre(
+        self, cre_id: str, doctype: Optional[str] = None
+    ) -> List[cre_defs.Node]:
+        """Returns Node documents linked to a CRE, optionally filtered by doctype"""
+        dbcre = self.session.query(CRE).filter(CRE.external_id == cre_id).first()
+        if not dbcre:
+            return []
+
+        query = (
+            self.session.query(Node)
+            .join(Links, Links.node == Node.id)
+            .filter(Links.cre == dbcre.id)
+        )
+
+        if doctype:
+            query = query.filter(Node.ntype == doctype)
+        nodes = []
+        for dbnode in query.all():
+            nodes.append(nodeFromDB(dbnode))
+
+        return nodes
+
     def get_nodes_with_pagination(
         self,
         name: str,
